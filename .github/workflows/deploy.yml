@@ -24,7 +24,7 @@ jobs:
         with:
           path: effectcraft
 
-      # 拉取官方字体库，使网页端文本图层与UI自带完整字体支持
+      # 可选：拉取官方字体库
       - name: Checkout Craft Fonts 字体库
         uses: actions/checkout@v4
         with:
@@ -41,19 +41,23 @@ jobs:
         with:
           workspaces: effectcraft
 
-      - name: 安装 Trunk 打包工具
-        uses: jetli/trunk-action@v0.5.0
+      - name: 安装 wasm-bindgen-cli 与 binaryen (wasm-opt)
+        run: |
+          sudo apt-get update && sudo apt-get install -y binaryen
+          # 自动读取 Cargo.lock 中锁定的 wasm-bindgen 精确版本并安装
+          BINDGEN_VER=$(grep -A 1 'name = "wasm-bindgen"' effectcraft/Cargo.lock | grep 'version =' | head -n 1 | cut -d '"' -f 2)
+          cargo install wasm-bindgen-cli --version "$BINDGEN_VER" --locked
 
       - name: 编译 EffectCraft WebAssembly 静态页面
-        working-directory: effectcraft/apps/effectcraft-web
+        working-directory: effectcraft
         env:
           CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
-        run: trunk build --release --public-url /effectcraft/ --dist ${{ github.workspace }}/dist-web
+        run: cargo xtask web
 
-      - name: 上传构建产物
+      - name: 上传构建产物 (target/web/dist)
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './dist-web'
+          path: 'effectcraft/target/web/dist'
 
   deploy:
     environment:
